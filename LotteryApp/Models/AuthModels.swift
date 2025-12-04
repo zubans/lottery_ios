@@ -23,7 +23,32 @@ struct LoginRequest: Codable {
 
 struct LoginResponse: Codable {
     let token: String
+    let refreshToken: String
     let user: User
+    
+    enum CodingKeys: String, CodingKey {
+        case token
+        case refreshToken = "refresh_token"
+        case user
+    }
+}
+
+struct RefreshTokenRequest: Codable {
+    let refreshToken: String
+    
+    enum CodingKeys: String, CodingKey {
+        case refreshToken = "refresh_token"
+    }
+}
+
+struct RefreshTokenResponse: Codable {
+    let token: String
+    let refreshToken: String
+    
+    enum CodingKeys: String, CodingKey {
+        case token
+        case refreshToken = "refresh_token"
+    }
 }
 
 struct UpdateProfileRequest: Codable {

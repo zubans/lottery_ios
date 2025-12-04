@@ -15,6 +15,8 @@ class ApiService {
     
     private let baseURL = Constants.apiBaseURL
     private let session: URLSession
+    private var isRefreshing = false
+    private var refreshTask: Task<RefreshTokenResponse, Error>?
     
     private init() {
         let configuration = URLSessionConfiguration.default
@@ -73,9 +75,41 @@ class ApiService {
                     throw ApiError.decodingError
                 }
             case 401:
-                TokenManager.shared.deleteToken()
-                TokenManager.shared.deleteUser()
-                throw ApiError.unauthorized
+                if !endpoint.contains("/auth/refresh") {
+                    do {
+                        let newTokens = try await refreshTokenIfNeeded()
+                        TokenManager.shared.saveToken(newTokens.token)
+                        TokenManager.shared.saveRefreshToken(newTokens.refreshToken)
+                        
+                        var retryRequest = try createRequest(endpoint: endpoint, method: method, body: requestBody)
+                        retryRequest.setValue("Bearer \(newTokens.token)", forHTTPHeaderField: "Authorization")
+                        
+                        let (retryData, retryResponse) = try await session.data(for: retryRequest)
+                        
+                        guard let retryHttpResponse = retryResponse as? HTTPURLResponse else {
+                            throw ApiError.noData
+                        }
+                        
+                        if (200...299).contains(retryHttpResponse.statusCode) {
+                            let decoder = JSONDecoder()
+                            decoder.keyDecodingStrategy = .convertFromSnakeCase
+                            let result = try decoder.decode(T.self, from: retryData)
+                            return result
+                        } else {
+                            TokenManager.shared.deleteToken()
+                            TokenManager.shared.deleteUser()
+                            throw ApiError.unauthorized
+                        }
+                    } catch {
+                        TokenManager.shared.deleteToken()
+                        TokenManager.shared.deleteUser()
+                        throw ApiError.unauthorized
+                    }
+                } else {
+                    TokenManager.shared.deleteToken()
+                    TokenManager.shared.deleteUser()
+                    throw ApiError.unauthorized
+                }
             case 402:
                 throw ApiError.paymentRequired
             default:
@@ -87,6 +121,26 @@ class ApiService {
         } catch {
             throw ApiError.networkError(error)
         }
+    }
+    
+    private func refreshTokenIfNeeded() async throws -> RefreshTokenResponse {
+        if let existingTask = refreshTask {
+            return try await existingTask.value
+        }
+        
+        guard let refreshToken = TokenManager.shared.getRefreshToken() else {
+            throw ApiError.unauthorized
+        }
+        
+        let task = Task<RefreshTokenResponse, Error> {
+            defer { refreshTask = nil }
+            
+            let request = RefreshTokenRequest(refreshToken: refreshToken)
+            return try await AuthService.shared.refreshToken(request)
+        }
+        
+        refreshTask = task
+        return try await task.value
     }
 }
 

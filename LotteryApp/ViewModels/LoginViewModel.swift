@@ -29,6 +29,7 @@ class LoginViewModel: ObservableObject {
             let response = try await AuthService.shared.login(request)
             
             TokenManager.shared.saveToken(response.token)
+            TokenManager.shared.saveRefreshToken(response.refreshToken)
             TokenManager.shared.saveUser(response.user)
             
             isAuthenticated = true

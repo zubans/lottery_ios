@@ -20,5 +20,13 @@ class AuthService {
             body: request
         )
     }
+    
+    func refreshToken(_ request: RefreshTokenRequest) async throws -> RefreshTokenResponse {
+        return try await ApiService.shared.request(
+            endpoint: "/auth/refresh",
+            method: "POST",
+            body: request
+        )
+    }
 }
 

@@ -5,6 +5,7 @@ class TokenManager {
     static let shared = TokenManager()
     
     private let tokenKey = "com.lottery.app.jwt.token"
+    private let refreshTokenKey = "com.lottery.app.jwt.refresh_token"
     private let userKey = "com.lottery.app.user"
     
     private init() {}
@@ -41,12 +42,50 @@ class TokenManager {
         return nil
     }
     
-    func deleteToken() {
+    func saveRefreshToken(_ refreshToken: String) {
+        let data = refreshToken.data(using: .utf8)!
         let query: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrAccount as String: refreshTokenKey,
+            kSecValueData as String: data
+        ]
+        
+        SecItemDelete(query as CFDictionary)
+        SecItemAdd(query as CFDictionary, nil)
+    }
+    
+    func getRefreshToken() -> String? {
+        let query: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrAccount as String: refreshTokenKey,
+            kSecReturnData as String: true,
+            kSecMatchLimit as String: kSecMatchLimitOne
+        ]
+        
+        var result: AnyObject?
+        let status = SecItemCopyMatching(query as CFDictionary, &result)
+        
+        if status == errSecSuccess,
+           let data = result as? Data,
+           let refreshToken = String(data: data, encoding: .utf8) {
+            return refreshToken
+        }
+        
+        return nil
+    }
+    
+    func deleteToken() {
+        let tokenQuery: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrAccount as String: tokenKey
         ]
-        SecItemDelete(query as CFDictionary)
+        SecItemDelete(tokenQuery as CFDictionary)
+        
+        let refreshTokenQuery: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrAccount as String: refreshTokenKey
+        ]
+        SecItemDelete(refreshTokenQuery as CFDictionary)
     }
     
     func saveUser(_ user: User) {

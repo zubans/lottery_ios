@@ -50,6 +50,7 @@ class RegisterViewModel: ObservableObject {
             let response = try await AuthService.shared.register(request)
             
             TokenManager.shared.saveToken(response.token)
+            TokenManager.shared.saveRefreshToken(response.refreshToken)
             TokenManager.shared.saveUser(response.user)
             
             isRegistered = true
